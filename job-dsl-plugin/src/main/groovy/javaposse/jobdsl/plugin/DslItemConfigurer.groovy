@@ -18,4 +18,21 @@ class DslItemConfigurer {
         Node node = new XmlParser().parseText(XML_HEADER + xml)
         dslItem.configure { p -> p / 'properties' << node }
     }
+
+    /**
+     * Merge the config files of a folder into a new {@link Item}'s properties, unless the item defines config files.
+     *
+     * @param property the property that holds the config files of the folder
+     * @param dslItem the DSL item to merge the config files into
+     */
+    static void mergeConfigFiles(AbstractFolderProperty<?> property, Item dslItem) {
+        Node node = new XmlParser().parseText(XML_HEADER + Items.XSTREAM2.toXML(property))
+
+        dslItem.configure { p ->
+            Node properties = p / 'properties'
+            if (!properties.children().any { it instanceof Node && it.name() == node.name() }) {
+                properties << node
+            }
+        }
+    }
 }

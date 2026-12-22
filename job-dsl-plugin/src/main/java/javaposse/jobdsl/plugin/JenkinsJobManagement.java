@@ -5,6 +5,7 @@ import static hudson.model.View.createViewFromXML;
 import static java.lang.String.format;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import com.cloudbees.hudson.plugins.folder.AbstractFolder;
 import com.cloudbees.hudson.plugins.folder.AbstractFolderProperty;
 import com.cloudbees.hudson.plugins.folder.Folder;
 import com.cloudbees.hudson.plugins.folder.properties.FolderCredentialsProvider.FolderCredentialsProperty;
@@ -81,6 +82,8 @@ import org.xml.sax.SAXException;
  */
 public class JenkinsJobManagement extends AbstractJobManagement {
     private static final Logger LOGGER = Logger.getLogger(JenkinsJobManagement.class.getName());
+    private static final String FOLDER_CONFIG_FILE_PROPERTY =
+            "org.jenkinsci.plugins.configfiles.folder.FolderConfigFileProperty";
 
     private final Map<String, ?> envVars;
     private final Run<?, ?> run;
@@ -616,6 +619,7 @@ public class JenkinsJobManagement extends AbstractJobManagement {
 
     private boolean updateExistingItem(AbstractItem item, javaposse.jobdsl.dsl.Item dslItem) {
         mergeCredentials(item, dslItem);
+        mergeConfigFiles(item, dslItem);
         String config = dslItem.getXml();
 
         item.checkPermission(Item.EXTENDED_READ);
@@ -815,6 +819,22 @@ public class JenkinsJobManagement extends AbstractJobManagement {
         if (maybeProperty.isPresent()) {
             LOGGER.log(Level.FINE, format("Merging credentials for %s", item.getName()));
             DslItemConfigurer.mergeCredentials(maybeProperty.get(), dslItem);
+        }
+    }
+
+    /**
+     * Keeps the files that users have added on the "Config Files" page of a folder, unless the script defines the files
+     * itself. Like credentials, they are not part of the folder's own configuration page.
+     */
+    private void mergeConfigFiles(AbstractItem item, javaposse.jobdsl.dsl.Item dslItem) {
+        if (item instanceof AbstractFolder) {
+            for (AbstractFolderProperty<?> property : ((AbstractFolder<?>) item).getProperties()) {
+                // The Config File Provider Plugin is optional, so its class must not be referenced here.
+                if (property.getClass().getName().equals(FOLDER_CONFIG_FILE_PROPERTY)) {
+                    LOGGER.log(Level.FINE, format("Merging config files for %s", item.getName()));
+                    DslItemConfigurer.mergeConfigFiles(property, dslItem);
+                }
+            }
         }
     }
 
